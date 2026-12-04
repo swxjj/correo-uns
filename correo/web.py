@@ -10,7 +10,7 @@ import time
 from urllib.parse import quote
 from email.utils import getaddresses
 from fastapi import FastAPI, Request, UploadFile, File, HTTPException
-from fastapi.responses import HTMLResponse, Response, JSONResponse
+from fastapi.responses import HTMLResponse, Response, JSONResponse, StreamingResponse
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from .store import Store, DEFAULT, secret_key
@@ -108,21 +108,31 @@ class Login(BaseModel):
     password: str = Field(min_length=1,max_length=1000)
 
 
-def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None=None):
-    root = root or data_root()
-    store = Store(root)
-    vault = vault or Secrets()
+class UploadStart(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    name:str=Field(min_length=1,max_length=255)
+    size:int=Field(ge=0,le=25*1024*1024)
+
+
+def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None=None, cloud=None):
+    if cloud and not web:raise ValueError('El modo nube requiere autenticación web.')
+    root = root or (cloud.owner.store.root if cloud else data_root())
+    store = cloud.owner.store if cloud else Store(root)
+    vault = cloud.owner.vault if cloud else (vault or Secrets())
     if web:
         cfg=store.config()
         if not cfg['address'].endswith('@alu.uns.edu.ar') or any(cfg[p+'_user']!=cfg['address'] for p in ('pop','smtp')):
             raise ValueError('Configurá primero la cuenta propietaria y ambos usuarios con la dirección institucional completa en el modo local.')
-        vault=OverlayVault(vault)
-    service = Service(store,vault)
+        if not cloud:vault=OverlayVault(vault)
+    service = cloud.owner.service if cloud else Service(store,vault)
     owner_store,owner_service,owner_vault=store,service,vault
     context=ContextVar('correo_account',default=None)
-    accounts=Accounts(store,vault,service,lambda:OverlayVault(EmptyVault())) if web else None
+    accounts=cloud or (Accounts(store,vault,service,lambda:OverlayVault(EmptyVault())) if web else None)
     token = random_secrets.token_urlsafe(32)
-    auth=Auth(store,vault,web,accounts=accounts) if web else None
+    if cloud:
+        from .cloud_auth import CloudAuth
+        auth=CloudAuth(cloud.database,cloud.cipher,web,cloud)
+    else:auth=Auth(store,vault,web,accounts=accounts) if web else None
     if web:
         store=AccountProxy(context,'store');service=AccountProxy(context,'service');vault=AccountProxy(context,'vault')
 
@@ -135,7 +145,7 @@ def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None
             while True:
                 await asyncio.sleep(5)
                 with auth.lock:auth.clean()
-        task=asyncio.create_task(cleanup()) if auth else None
+        task=asyncio.create_task(cleanup()) if auth and not cloud else None
         yield
         if task:
             task.cancel()
@@ -148,6 +158,7 @@ def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None
     app.state.store,app.state.service,app.state.token,app.state.vault = owner_store,owner_service,token,owner_vault
     app.state.auth=auth
     app.state.accounts=accounts
+    app.state.cloud=bool(cloud)
 
     def secured(response):
         response.headers.update({'Cache-Control':'no-store, private' if web else 'no-store','CDN-Cache-Control':'no-store','Vercel-CDN-Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"})
@@ -174,9 +185,10 @@ def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None
                     if not auth.login_csrf(request.cookies.get(PRE_COOKIE),csrf):
                         return secured(JSONResponse({'detail':'Recargá la página de ingreso antes de volver a intentar.'},status_code=403))
                 else:
-                    session=auth.session(request.cookies.get(COOKIE),touch=request.url.path not in ('/api/status','/api/auth/me'))
+                    automated_sync=bool(cloud and request.url.path=='/api/sync' and request.query_params.get('automatic')=='true')
+                    session=auth.session(request.cookies.get(COOKIE),touch=request.url.path not in ('/api/status','/api/auth/me') and not automated_sync)
                     if not session:return secured(JSONResponse({'detail':'Tu sesión terminó. Volvé a ingresar.'},status_code=401))
-                    account_context=accounts.existing(session['account'])
+                    account_context=accounts.existing(session['account'],password=session['credential']) if cloud else accounts.existing(session['account'])
                     if account_context is None:return secured(JSONResponse({'detail':'Tu sesión terminó. Volvé a ingresar.'},status_code=401))
                     if not csrf.isascii() or not random_secrets.compare_digest(csrf,session['csrf']):return secured(JSONResponse({'detail':'Token de sesión inválido. Recargá la página.'},status_code=403))
                     if request.url.path.endswith('/send') and not session['smtp']:
@@ -189,7 +201,7 @@ def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None
             chunks, size = [], 0
             async for chunk in request.stream():
                 size += len(chunk)
-                limit=8192 if request.url.path=='/api/auth/login' else MAX_REQUEST
+                limit=8192 if request.url.path=='/api/auth/login' else (2*1024*1024 if cloud and request.method=='PUT' and '/uploads/' in request.url.path else MAX_REQUEST)
                 if size>limit:
                     return secured(Response('El archivo o solicitud supera el límite permitido.',status_code=413))
                 chunks.append(chunk)
@@ -229,11 +241,15 @@ def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None
             session=auth.session(request.cookies.get(COOKIE))
             if not session:
                 raw,entry=auth.bootstrap()
-                response=HTMLResponse((ASSETS/'login.html').read_text('utf-8').replace('__CSRF__',entry['csrf']))
+                html=(ASSETS/'login.html').read_text('utf-8').replace('__CSRF__',entry['csrf'])
+                if cloud:html=html.replace('La contraseña ingresada se conserva solo en memoria durante la sesión.','La credencial de sesión se guarda cifrada y vence automáticamente. No se guarda en texto claro.')
+                response=HTMLResponse(html)
                 response.set_cookie(PRE_COOKIE,raw,httponly=True,secure=web.secure,samesite='strict',max_age=600,path='/api/auth')
                 return response
             csrf=session['csrf']
-        return HTMLResponse((ASSETS/'index.html').read_text('utf-8').replace('__CSRF__',csrf).replace('__QUIT_BUTTON__', '<button id="quit">Salir de Correo UNS</button>' if hasattr(app.state,'exit_requested') else '').replace('__LOGOUT_BUTTON__','<button id="logout">Cerrar sesión</button>' if web else ''))
+        html=(ASSETS/'index.html').read_text('utf-8').replace('__CSRF__',csrf).replace('__QUIT_BUTTON__', '<button id="quit">Salir de Correo UNS</button>' if hasattr(app.state,'exit_requested') else '').replace('__LOGOUT_BUTTON__','<button id="logout">Cerrar sesión</button>' if web else '')
+        if cloud:html=html.replace('Archivo personal · En esta PC','Archivo privado · Servicio web')
+        return HTMLResponse(html)
 
     @app.get('/login.js')
     def login_js():
@@ -284,7 +300,7 @@ def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None
     @app.get('/api/config')
     def config():
         cfg = store.config()
-        return dict(config=cfg,credentials={p:bool(vault.get(secret_key(cfg,p))) for p in ('pop','smtp')},data_folder='Archivo privado en la PC del servidor' if web else str(store.root),web_mode=bool(web))
+        return dict(config=cfg,credentials={p:bool(vault.get(secret_key(cfg,p))) for p in ('pop','smtp')},data_folder='Archivo privado cifrado en la nube' if cloud else ('Archivo privado en la PC del servidor' if web else str(store.root)),web_mode=bool(web),cloud_mode=bool(cloud))
 
     @app.put('/api/config')
     def save_config(cfg: Config):
@@ -353,11 +369,11 @@ def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None
     @app.post('/api/sync')
     def sync():
         service.start_sync()
-        return {'message':'Actualización iniciada.'}
+        return {'message':service.status['progress'] or 'Actualización completada.'} if cloud else {'message':'Actualización iniciada.'}
 
     @app.get('/api/status')
     def status():
-        return service.status
+        return service.status.snapshot() if cloud else service.status
 
     @app.get('/api/messages')
     def listing(folder: str='inbox', q: str=''):
@@ -368,7 +384,9 @@ def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None
         msg,plain,html,atts = content(store.raw(ident))
         info = store.info(ident)
         reading = reading_content(plain,html)
-        return dict(info=info,subject=str(msg.get('Subject','(Sin asunto)')),sender=str(msg.get('From','')),to=str(msg.get('To','')),cc=str(msg.get('Cc','')),date=str(msg.get('Date','')),body=plain if plain.strip() else '(Este mensaje solo contiene HTML. Podés abrir la vista HTML aislada y usar los enlaces del mensaje que aparecen debajo.)',reading=reading,has_html=bool(html),links=reading['links'],attachments=[{'name':a['name'],'size':a['size'],'index':i} for i,a in enumerate(atts)])
+        value=dict(info=info,subject=str(msg.get('Subject','(Sin asunto)')),sender=str(msg.get('From','')),to=str(msg.get('To','')),cc=str(msg.get('Cc','')),date=str(msg.get('Date','')),body=plain if plain.strip() else '(Este mensaje solo contiene HTML. Podés abrir la vista HTML aislada y usar los enlaces del mensaje que aparecen debajo.)',reading=reading,has_html=bool(html),links=reading['links'],attachments=[{'name':a['name'],'size':a['size'],'index':i} for i,a in enumerate(atts)])
+        if cloud:return StreamingResponse(json.JSONEncoder(ensure_ascii=False).iterencode(value),media_type='application/json')
+        return value
 
     @app.get('/api/messages/{ident}/html',response_class=HTMLResponse)
     def html(ident: str):
@@ -381,11 +399,17 @@ def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None
         if not 0<=index<len(atts):
             raise HTTPException(404)
         att = atts[index]
-        return Response(att['data'],media_type='application/octet-stream',headers={'Content-Disposition':"attachment; filename*=UTF-8''"+quote(att['name'])})
+        return download_response(att['data'],'application/octet-stream',"attachment; filename*=UTF-8''"+quote(att['name']))
+
+    def download_response(data,media_type,disposition):
+        headers={'Content-Disposition':disposition}
+        if cloud:
+            return StreamingResponse((data[i:i+65536] for i in range(0,len(data),65536)),media_type=media_type,headers=headers)
+        return Response(data,media_type=media_type,headers=headers)
 
     @app.get('/api/messages/{ident}/eml')
     def original(ident: str):
-        return Response(store.raw(ident),media_type='application/octet-stream',headers={'Content-Disposition':f'attachment; filename="{ident}.eml"'})
+        return download_response(store.raw(ident),'application/octet-stream',f'attachment; filename="{ident}.eml"')
 
     @app.patch('/api/messages/{ident}')
     def flags(ident: str,value: Flags):
@@ -395,7 +419,7 @@ def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None
     def draft_attachments(ident):
         return [(a['name'],a['data']) for a in content(store.raw(ident))[3]]
 
-    def write_draft(value,ident=None,attachments=None):
+    def _write_draft(value,ident=None,attachments=None,changes=None):
         if ident:
             info = store.info(ident)
             if info['folder']!='drafts':
@@ -405,13 +429,21 @@ def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None
                 other = store.info(row['id'])
                 if other.get('draft_id')==ident and other['state'] in ('accepted','uncertain','sending'):
                     raise UserError('Este borrador ya tiene un envío aceptado o incierto. Creá uno nuevo si necesitás escribir otro mensaje.')
-            attachments = draft_attachments(ident) if attachments is None else attachments
+            attachments = draft_attachments(ident) if attachments is None else (attachments() if callable(attachments) else attachments)
         else:
             info = {'folder':'drafts','unread':0}
             attachments = attachments or []
         info['draft'] = value.model_dump()
+        if changes:info.update(changes)
         raw = build_message(store.config(),info['draft'],attachments,include_bcc=True)
         return store.save(raw,**info)
+
+    def write_draft(value,ident=None,attachments=None):
+        if cloud and not service.operation.acquire(blocking=False):
+            raise UserError('Hay otra operación de esta cuenta en curso. Esperá a que termine.')
+        try:return _write_draft(value() if callable(value) else value,ident,attachments)
+        finally:
+            if cloud:service.operation.release()
 
     @app.post('/api/drafts')
     def create_draft(value: Draft):
@@ -423,20 +455,65 @@ def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None
 
     @app.post('/api/drafts/{ident}/attachments')
     async def add_attachments(ident: str,files: list[UploadFile]=File(...)):
-        current = draft_attachments(ident)
+        added=[]
         for file in files:
-            current.append((safe_name(file.filename),await file.read()))
-        if sum(len(data) for _,data in current)>25*1024*1024:
-            raise UserError('Los adjuntos del borrador superan el límite de 25 MB.')
-        return write_draft(Draft(**store.info(ident)['draft']),ident,current)
+            added.append((safe_name(file.filename),await file.read()))
+        def attachments():
+            current=draft_attachments(ident)+added
+            if sum(len(data) for _,data in current)>25*1024*1024:
+                raise UserError('Los adjuntos del borrador superan el límite de 25 MB.')
+            return current
+        return write_draft(lambda:Draft(**store.info(ident)['draft']),ident,attachments)
+
+    def uploads():
+        if not cloud:raise HTTPException(404)
+        from .cloud_uploads import CloudUploads
+        return CloudUploads(store._target())
+
+    @app.post('/api/drafts/{ident}/uploads')
+    def begin_upload(ident:str,value:UploadStart):
+        adapter=uploads()
+        if not service.operation.acquire(blocking=False):raise UserError('Hay otra operación en curso.')
+        try:return adapter.begin(ident,value.name,value.size)
+        finally:service.operation.release()
+
+    @app.put('/api/drafts/{ident}/uploads/{upload_id}/{index}')
+    async def put_upload(ident:str,upload_id:str,index:int,request:Request):
+        adapter=uploads();data=await request.body()
+        if not service.operation.acquire(blocking=False):raise UserError('Hay otra operación en curso.')
+        try:return adapter.put(ident,upload_id,index,data)
+        finally:service.operation.release()
+
+    @app.post('/api/drafts/{ident}/uploads/{upload_id}/complete')
+    def complete_upload(ident:str,upload_id:str):
+        adapter=uploads()
+        if not service.operation.acquire(blocking=False):raise UserError('Hay otra operación en curso.')
+        try:
+            info=store.info(ident)
+            if upload_id in info.get('cloud_upload_ids',[]):return info
+            name,data=adapter.finish(ident,upload_id)
+            attachments=draft_attachments(ident)+[(name,data)]
+            if sum(len(value) for _,value in attachments)>25*1024*1024:raise UserError('Los adjuntos del borrador superan el límite de 25 MB.')
+            saved=_write_draft(Draft(**info['draft']),ident,attachments,changes={'cloud_upload_ids':info.get('cloud_upload_ids',[])+[upload_id]})
+            adapter.complete(ident,upload_id)
+            return saved
+        finally:service.operation.release()
+
+    @app.delete('/api/drafts/{ident}/uploads/{upload_id}')
+    def cancel_upload(ident:str,upload_id:str):
+        adapter=uploads()
+        if not service.operation.acquire(blocking=False):raise UserError('Hay otra operación en curso.')
+        try:adapter.cancel(ident,upload_id);return {'message':'Carga cancelada.'}
+        finally:service.operation.release()
 
     @app.delete('/api/drafts/{ident}/attachments/{index}')
     def remove_attachment(ident: str,index: int):
-        current = draft_attachments(ident)
-        if not 0<=index<len(current):
-            raise HTTPException(404)
-        del current[index]
-        return write_draft(Draft(**store.info(ident)['draft']),ident,current)
+        def attachments():
+            current=draft_attachments(ident)
+            if not 0<=index<len(current):raise HTTPException(404)
+            del current[index]
+            return current
+        return write_draft(lambda:Draft(**store.info(ident)['draft']),ident,attachments)
 
     @app.post('/api/messages/{ident}/reply')
     def reply(ident: str,all: bool=False):
@@ -457,7 +534,11 @@ def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None
 
     @app.post('/api/backup')
     def backup():
-        return Response(store.backup(),media_type='application/zip',headers={'Content-Disposition':'attachment; filename="CorreoUNS-respaldo.zip"'})
+        if cloud and not service.operation.acquire(blocking=False):raise UserError('Esperá a que termine la operación actual antes de respaldar.')
+        try:data=store.backup()
+        finally:
+            if cloud:service.operation.release()
+        return download_response(data,'application/zip','attachment; filename="CorreoUNS-respaldo.zip"')
 
     @app.post('/api/restore')
     async def restore(file: UploadFile=File(...)):

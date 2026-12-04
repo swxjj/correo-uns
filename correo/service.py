@@ -216,7 +216,6 @@ class Service:
             if client:
                 # No DELE, and closing the socket never enters a deletion transaction.
                 close_client(client)
-            self.status['running'] = False
             delay = max(self.store.config()['interval']*60, min(3600, 60*2**min(self.failures,6)))
             self.next_due = time.monotonic()+delay
             self.status['next_attempt'] = time.time()+delay
@@ -226,6 +225,7 @@ class Service:
             except OSError:
                 self.status['error'] = 'No se pudo guardar el estado de actualización. Revisá el espacio y los permisos de la carpeta de datos.'
             self.operation.release()
+            self.status['running'] = False
 
     def start_sync(self):
         if not self.operation.acquire(blocking=False):
