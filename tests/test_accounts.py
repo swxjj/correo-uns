@@ -81,6 +81,67 @@ def test_config_identity_and_passwords_are_separate(multi):
     assert app.state.accounts.existing(OWNER).store.root!=app.state.accounts.existing(GUEST).store.root
 
 
+def test_ports_are_editable_independent_and_persist_after_login(multi):
+    app,owner,guest,oh,gh=signed_in(multi)
+    before=owner.get('/api/config',headers=oh).json()['config']
+    cfg=guest.get('/api/config',headers=gh).json()['config']
+    changed={**cfg,'smtp_port':587,'pop_port':1110}
+    assert guest.put('/api/config',json=changed,headers=gh).status_code==200
+    assert owner.get('/api/config',headers=oh).json()['config']==before
+    context=app.state.accounts.existing(GUEST)
+    assert context.vault.get(secret_key(changed,'smtp'))==PASSWORDS[GUEST]
+    assert context.vault.get(secret_key(changed,'pop'))==PASSWORDS[GUEST]
+    assert app.state.accounts.config_for(GUEST)['smtp_port']==587
+    assert guest.post('/api/auth/logout',headers=gh).status_code==200
+    assert login(guest,True).status_code==200
+    assert guest.get('/api/config',headers=headers(guest)).json()['config']['pop_port']==1110
+
+
+@pytest.mark.parametrize('field,value',[
+    ('smtp_host','evil.test'),('pop_host','evil.test'),('smtp_tls','ssl'),
+    ('pop_tls','ssl'),('smtp_user',OWNER),('pop_user',OWNER),('address',OWNER),
+    ('smtp_port',0),('pop_port',65536),
+])
+def test_port_edit_does_not_unlock_other_settings_or_invalid_ports(multi,field,value):
+    app,owner,guest,oh,gh=signed_in(multi)
+    cfg=guest.get('/api/config',headers=gh).json()['config']
+    assert guest.put('/api/config',json={**cfg,field:value},headers=gh).status_code in (400,422)
+    assert guest.get('/api/config',headers=gh).json()['config']==cfg
+
+
+def test_owner_port_change_keeps_guest_preferences_and_legacy_secrets(multi):
+    app,owner,guest,oh,gh=signed_in(multi)
+    cfg=owner.get('/api/config',headers=oh).json()['config']
+    guest_cfg=guest.get('/api/config',headers=gh).json()['config']
+    app.state.vault.base.put(secret_key(cfg,'smtp'),'legacy-fake-secret',True)
+    changed={**cfg,'smtp_port':587}
+    assert owner.put('/api/config',json=changed,headers=oh).status_code==200
+    assert app.state.vault.session[secret_key(changed,'smtp')]==PASSWORDS[OWNER]
+    assert app.state.vault.base.get(secret_key(cfg,'smtp'))=='legacy-fake-secret'
+    assert app.state.accounts.config_for(GUEST)==guest_cfg
+
+
+def test_pop_port_change_requires_retesting_uidl(multi):
+    app,owner,guest,oh,gh=signed_in(multi)
+    context=app.state.accounts.existing(GUEST);context.service.status['uidl']=True
+    cfg=guest.get('/api/config',headers=gh).json()['config']
+    assert guest.put('/api/config',json={**cfg,'auto':True},headers=gh).status_code==200
+    assert guest.put('/api/config',json={**cfg,'auto':True,'pop_port':1110},headers=gh).status_code==400
+    assert guest.put('/api/config',json={**cfg,'auto':False,'pop_port':1110},headers=gh).status_code==200
+    assert context.service.status['uidl'] is None
+
+
+def test_smtp_port_retry_can_use_login_password_without_enabling_send(multi):
+    app,owner,guest=multi
+    app.state.auth.probe=lambda protocol,cfg,password:(protocol=='pop','')
+    assert login(guest,True).status_code==200
+    h=headers(guest);cfg=guest.get('/api/config',headers=h).json()['config']
+    assert guest.put('/api/config',json={**cfg,'smtp_port':587},headers=h).status_code==200
+    context=app.state.accounts.existing(GUEST);new=context.store.config()
+    assert context.vault.get(secret_key(new,'smtp'))==PASSWORDS[GUEST]
+    assert not guest.get('/api/auth/me',headers=h).json()['smtp_available']
+
+
 def test_list_and_search_never_include_other_account(multi):
     app,owner,guest,oh,gh=signed_in(multi)
     app.state.store.save(message('OwnerOnlyUnique'))

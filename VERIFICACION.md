@@ -1,5 +1,11 @@
 # Verificación de Correo UNS
 
+## Puertos editables · 2026-12-03
+
+Se ejecutaron **68 pruebas aprobadas** de cuentas, autenticación y API web. Se verificó que los puertos invitados persisten al volver a ingresar, que los cambios no modifican la otra cuenta, que servidores/usuarios/TLS siguen bloqueados y que los puertos inválidos se rechazan. Un cambio POP3 exige verificar nuevamente UIDL antes de activar descargas automáticas. Las contraseñas de sesión se mantienen únicamente en memoria para los puertos elegidos y no se reescriben secretos persistentes; corregir SMTP no habilita por sí solo el envío de una sesión que falló al ingresar.
+
+En la demostración web se guardó SMTP 587 y se ejecutó la prueba SMTP contra el simulador, sin correo real. Se comprobaron campos de puerto editables, servidor de solo lectura y selector TLS deshabilitado. La aplicación local real se reinició para aplicar el cambio; no se cambió su puerto SMTP ni se autenticaron credenciales reales durante las pruebas.
+
 ## Lectura cómoda · primera etapa · 2026-11-02
 
 Resultado: **149 pruebas aprobadas y 3 omitidas**, con la advertencia de Starlette ya documentada. Se verificaron estructura HTML uniforme, texto derivado cuando falta la alternativa de texto, preservación del texto original y de los parámetros de verificación, alternativas MIME sin duplicación, selección de raíz related y conservación de adjuntos. Si el HTML no contiene texto legible, se usa la alternativa de texto disponible. Contenido activo, CSS, recursos externos y controles del remitente no aparecen en el marcado del lector. La relectura vía API conserva bytes originales y estados leído/destacado/archivado.

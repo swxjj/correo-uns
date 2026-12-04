@@ -100,7 +100,7 @@ class Accounts:
         path=self.archive_root(address)/'config.json'
         if path.exists():
             prefs=json.loads(path.read_text('utf-8'))
-            cfg.update({key:prefs[key] for key in ('display_name','auto','interval') if key in prefs})
+            cfg.update({key:prefs[key] for key in ('display_name','auto','interval','pop_port','smtp_port') if key in prefs})
         cfg.update(address=address,pop_user=address,smtp_user=address)
         return cfg
 

@@ -13,6 +13,12 @@
 
 # Cambios
 
+## Puertos editables en la beta · 2026-12-03
+
+- Edición de puertos POP3 y SMTP por cuenta desde el modo web, con diagnósticos independientes y validación de rango.
+- Servidores, usuarios, identidad y modo TLS siguen bloqueados en la API y la interfaz.
+- Persistencia de puertos invitados al volver a ingresar, conservación de contraseñas de sesión en memoria y nueva verificación UIDL después de cambiar POP3.
+
 ## Lectura cómoda · primera etapa · 2026-11-02
 
 - Lectura cómoda predeterminada y texto plano alternativo, con tipografía uniforme, estructura de párrafos, títulos, listas, citas y tablas desplazables.

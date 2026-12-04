@@ -127,10 +127,11 @@ async function settings(){
   main.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>action(async()=>{b.disabled=true;try{notice('Probando conexión segura…');notice((await api('test/'+b.dataset.test,{method:'POST'})).message);}finally{b.disabled=false;}}));
   main.querySelectorAll('[data-forget]').forEach(b=>b.onclick=()=>action(async()=>notice((await api('credentials/'+b.dataset.forget,{method:'DELETE'})).message)));
   if(data.web_mode){
-    const form=$('#config-form');for(const field of form.elements){if(field.name&&!['display_name','auto','interval'].includes(field.name))field.readOnly=true;if(field.tagName==='SELECT')field.disabled=true;}
-    form.onsubmit=e=>{e.preventDefault();action(async()=>{const values={...c,display_name:form.elements.display_name.value,auto:form.elements.auto.checked,interval:Number(form.elements.interval.value)};notice((await api('config',{method:'PUT',body:values})).message);});};
-    main.querySelectorAll('[data-password]').forEach(f=>{f.closest('fieldset').hidden=true;});
-    main.querySelector('h3.section-gap').textContent='Cuenta administrada en Windows';
+    const form=$('#config-form');for(const field of form.elements){if(field.name&&!['display_name','auto','interval','pop_port','smtp_port'].includes(field.name))field.readOnly=true;if(field.tagName==='SELECT')field.disabled=true;}
+    form.onsubmit=e=>{e.preventDefault();action(async()=>{const values={...c,display_name:form.elements.display_name.value,auto:form.elements.auto.checked,interval:Number(form.elements.interval.value),pop_port:Number(form.elements.pop_port.value),smtp_port:Number(form.elements.smtp_port.value)};await api('config',{method:'PUT',body:values});await settings();notice('Configuración guardada. Probá las conexiones. Si SMTP falló al ingresar, cerrá sesión y volvé a entrar para habilitar el envío.');});};
+    main.querySelectorAll('[data-password]').forEach(f=>{const fieldset=f.closest('fieldset');fieldset.replaceChildren(fieldset.querySelector('legend'),f.querySelector('[data-test]'));});
+    const heading=main.querySelector('h3.section-gap');heading.textContent='Pruebas de conexión';heading.nextElementSibling.textContent='Las pruebas usan tu contraseña de sesión. SMTP solo autentica y no envía mensajes. Guardá primero los puertos.';
+    main.querySelector('.note').textContent='Podés editar los puertos de tu cuenta. Servidores, usuarios y seguridad TLS permanecen administrados localmente. Para cambiar el puerto POP3, desactivá primero la actualización automática y verificá UIDL antes de reactivarla.';
   }
 }
 async function backups(){

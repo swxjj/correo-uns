@@ -293,12 +293,21 @@ def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None
         try:
             old = store.config()
             value = cfg.model_dump()
-            if web and any(value[k]!=old[k] for k in value if k not in ('display_name','auto','interval')):
+            if web and any(value[k]!=old[k] for k in value if k not in ('display_name','auto','interval','pop_port','smtp_port')):
                 raise UserError('La cuenta y los servidores se administran únicamente desde el modo local de Windows.')
             changed = any(old[k]!=value[k] for k in ('address','pop_host','pop_port','pop_tls','pop_user'))
             if cfg.auto and (changed or service.status['uidl'] is not True):
                 raise UserError('Primero guardá sin actualización automática y ejecutá Probar POP3 para verificar UIDL. Después podés activar la actualización automática.')
             store.save_config(value)
+            if web:
+                # Same host, identity and TLS; keep only the current login's RAM
+                # credential usable at the explicitly selected new port.
+                for protocol in ('pop','smtp'):
+                    if old[protocol+'_port']!=value[protocol+'_port']:
+                        password=vault.session.pop(secret_key(old,protocol),None)
+                        if not password and protocol=='smtp':
+                            password=vault.session.get(secret_key(value,'pop'))
+                        if password:vault.put(secret_key(value,protocol),password,False)
             if changed:
                 service.status['uidl'] = None
             service.next_due = time.monotonic()+cfg.interval*60
