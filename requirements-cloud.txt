@@ -1,0 +1,5 @@
+-r requirements.txt
+psycopg[binary]>=3.2,<4
+boto3>=1.35,<2
+cryptography>=44,<51
+certifi>=2024.8.30
