@@ -1,5 +1,21 @@
 # Verificación de Correo UNS
 
+## Backend cloud privado · 2026-12-04
+
+La suite completa con PostgreSQL real dio **247 pruebas aprobadas y 3 omitidas**, por dependencias/plataformas ya documentadas. Después se ejecutaron las pruebas del recolector y la migración: **11 aprobadas** (incluye cuatro de migración ya presentes en la suite completa y siete nuevas de limpieza). Se mantiene la advertencia de deprecación del cliente Starlette. Compilación Python, sintaxis JavaScript y whitespace del diff comprobados.
+
+La prueba de red se desplegó y ejecutó en una función Python de Vercel: `mail.alu.uns.edu.ar`, POP3 110 y SMTP 587 con STARTTLS, certificado y nombre verificados, TLS 1.3 y autenticación SMTP anunciada. No se usaron contraseñas ni se enviaron mensajes. La autenticación real de ambas cuentas desde Vercel sigue pendiente de sus titulares.
+
+Se descargó el runtime portable PostgreSQL 17.12 del proveedor oficial EDB y se verificó su SHA-256 antes de ejecutarlo. Los clústeres de prueba fueron temporales, solo loopback, sin instalación de servicio ni datos reales. Se comprobaron SQL y transacciones reales: UIDL concurrente, respaldo consistente, bloqueos entre conexiones, liberación por pérdida de conexión, estado JSONB compartido, sesiones/CSRF/rate limits y recuperación de SMTP incierto con simulador. Los procesos auxiliares se cerraron al terminar.
+
+Los flujos HTTP se probaron contra dos instancias de FastAPI con proveedores ficticios y con PostgreSQL real: login/bootstrap/logout, sesiones independientes del proceso, ausencia de credenciales en respuestas y respaldo, archivos cifrados, aislamiento de búsqueda/mensajes/adjuntos/estados, configuración por cuenta, bloqueo de borradores/envíos y recepción repetida sin duplicados. Se verificaron carga por fragmentos entre instancias, repetición de complete sin duplicación, descarga mayor a 4,5 MB en streaming y actualización automática sin prolongar una sesión inactiva.
+
+En el navegador se completó una demostración cloud sin acceso a la UNS: ingreso ficticio, lectura con títulos/tablas/tildes, cambio de puerto y diagnóstico simulado, borrador con CCO, adjunto ficticio de 5 MB en tres fragmentos, envío explícito contra SMTP simulado, Enviados, descarga del ZIP y cierre de sesión. El respaldo se restauró en un archivo aislado: adjunto íntegro, contraseña ausente y mensaje enviado sin encabezado CCO. No hubo errores de consola.
+
+La importación se probó preservando bytes, UIDL y estados, rechazando archivos abiertos, otra cuenta e identificadores remotos incompatibles, y repitiendo la operación sin duplicar. La limpieza administrativa se probó con período de gracia, referencias vigentes, cargas vencidas, otras cuentas, paginación incompleta y pérdida del bloqueo. No se ejecutaron importaciones ni eliminaciones contra proveedores reales.
+
+Se preparó y desplegó un Preview del backend, sin datos ni secretos en el paquete: al faltar configuración privada devuelve 503 y no expone login ni correo. Las dos cuentas y el origen se configuraron como variables privadas de producción en el proyecto existente. El inventario de los archivos locales contabilizó 57 y 17 mensajes; no se modificaron ni subieron. Faltan aprovisionamiento/conexión de Neon y R2, su comprobación real, importación y activación pública final. Ver CLOUD.md.
+
 ## Puertos editables · 2026-12-03
 
 Se ejecutaron **68 pruebas aprobadas** de cuentas, autenticación y API web. Se verificó que los puertos invitados persisten al volver a ingresar, que los cambios no modifican la otra cuenta, que servidores/usuarios/TLS siguen bloqueados y que los puertos inválidos se rechazan. Un cambio POP3 exige verificar nuevamente UIDL antes de activar descargas automáticas. Las contraseñas de sesión se mantienen únicamente en memoria para los puertos elegidos y no se reescriben secretos persistentes; corregir SMTP no habilita por sí solo el envío de una sesión que falló al ingresar.

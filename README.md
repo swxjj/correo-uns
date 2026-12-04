@@ -1,4 +1,8 @@
-# Correo UNS · versión 0.4 beta
+# Correo UNS · versión 0.5 beta
+
+## Variante cloud privada en preparación
+
+Se agregó un backend para Vercel con PostgreSQL y originales cifrados en almacenamiento S3/R2 privado, conservando el modo local. Ver **[CLOUD.md](CLOUD.md)** para recursos, configuración privada, migración con respaldo y limitaciones. POP3 110 y SMTP 587 se comprobaron desde Vercel con TLS y sin credenciales. La activación y la importación real siguen pendientes de conectar los proveedores; no se trasladó correo personal automáticamente.
 
 Aplicación personal para **Windows y macOS**, Python 3.11 o superior, FastAPI y SQLite. Se ejecuta en esta PC y abre una interfaz HTML sencilla en español, con barras grises y navegación de correo clásica. El modo local no requiere hosting ni servicios pagos. No tiene integración con Gmail ni funciones de IA.
 

@@ -13,6 +13,18 @@
 
 # Cambios
 
+## 0.5 beta · backend cloud privado · 2026-12-04
+
+- Variante explícita para Vercel, sin archivo local alternativo ni credenciales de Windows. Arranque cerrado si faltan recursos o secretos.
+- PostgreSQL para configuración, índice y metadatos cifrados; S3/R2 para originales inmutables cifrados con AES-GCM y contexto por cuenta.
+- Sesiones y límites compartidos entre instancias, credenciales de sesión cifradas con vencimiento, lista privada de exactamente dos cuentas y diagnóstico de login POP3/SMTP sin enviar.
+- Operaciones coordinadas mediante bloqueos transaccionales, recepción por lotes sin DELE ni hilos posteriores a la respuesta, UIDL idempotente y recuperación conservadora de envíos inciertos.
+- Adjuntos de hasta 25 MB mediante fragmentos cifrados de 2 MiB, reintentos sin duplicación y descargas grandes en streaming.
+- Actualización mientras la pestaña está visible y la sesión vigente, sin prolongar la inactividad mediante consultas automáticas.
+- Herramientas de diagnóstico privado, importación con copia previa y limpieza administrativa por simulación o aplicación explícita.
+- Corrección de una carrera del modo local: el estado de actualización termina después de liberar el bloqueo de la operación.
+- Prueba real de conectividad TLS desde Vercel y pruebas automáticas con PostgreSQL real y correo ficticio. Los proveedores y la autenticación real cloud quedan pendientes de configuración.
+
 ## Puertos editables en la beta · 2026-12-03
 
 - Edición de puertos POP3 y SMTP por cuenta desde el modo web, con diagnósticos independientes y validación de rango.
