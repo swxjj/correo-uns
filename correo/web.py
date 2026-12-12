@@ -36,6 +36,14 @@ def log_request_failure(exc):
     logging.getLogger('correo.web').error('request_failed type=%s provider=%s locations=%s',type(exc).__name__,code if code in safe_codes else 'unspecified',locations)
 
 
+def request_failure_detail(exc,cloud=False):
+    response=getattr(exc,'response',None)
+    if cloud and isinstance(response,dict) and response.get('Error',{}).get('Code') in {
+            'InvalidArgument','InvalidAccessKeyId','AccessDenied','SignatureDoesNotMatch','NoSuchBucket'}:
+        return 'No se pudo acceder al archivo cifrado en la nube. El administrador debe revisar la configuración del almacenamiento.'
+    return explain(exc)
+
+
 class Config(BaseModel):
     model_config = ConfigDict(extra='forbid')
     address: str = Field(max_length=254)
@@ -220,7 +228,7 @@ def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None
         try:response = await call_next(request)
         except Exception as exc:
             log_request_failure(exc)
-            response=JSONResponse({'detail':explain(exc)},status_code=400)
+            response=JSONResponse({'detail':request_failure_detail(exc,cloud=bool(cloud))},status_code=400)
         finally:context.reset(handle)
         return secured(response)
 

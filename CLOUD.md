@@ -72,6 +72,8 @@ Si la entrada interactiva presenta problemas, se puede usar un JSON privado fuer
 
 Este JSON contiene secretos sin cifrar: no adjuntarlo al chat ni subirlo a Git; eliminarlo al terminar, después de conservar la clave de cifrado en un gestor seguro. El argumento también se admite antes de `migrate` y `gc`. La herramienta no muestra los valores. Para compatibilidad con el pooler de Neon, el límite de consultas se configura dentro de cada transacción, sin parámetros de inicio no admitidos y manteniendo TLS con verificación completa.
 
+Si el ingreso y el listado funcionan pero no se pueden abrir originales, comprobar también R2 desde Production: el índice pertenece a Neon y los originales pertenecen al bucket. Un `InvalidArgument` de R2 puede indicar credenciales S3 mal copiadas; una prueba local correcta no prueba que los secretos de Vercel coincidan. Copiar `S3_ACCESS_KEY_ID` y `S3_SECRET_ACCESS_KEY` del mismo par verificado (no el API Token), guardar como Secret de Production y redesplegar. No reemplazar la clave de cifrado para corregir un problema de credenciales S3. Los diagnósticos registran únicamente tipo de error, código de proveedor permitido y ubicaciones de código, nunca el mensaje bruto de la excepción, cuerpos ni credenciales.
+
 Para inventariar un archivo sin cambios ni acceso a proveedores:
 
 ```powershell

@@ -259,6 +259,25 @@ def test_config_missing_provider_values_is_rejected_before_network():
         with pytest.raises(ValueError):CloudSettings.from_env({**env,**changed})
 
 
+@pytest.mark.parametrize('provider_error',(False,True))
+def test_storage_failure_logs_no_secret_or_message_content(apps,monkeypatch,caplog,provider_error):
+    applications,managers,(owner,other_worker),guest,repo,services,objects,smtp=apps
+    assert login(owner).status_code==200
+    saved=managers[0]._store(OWNER).save(message('Synthetic'))
+    def fail(key):
+        if provider_error:
+            from botocore.exceptions import ClientError
+            raise ClientError({'Error':{'Code':'InvalidArgument','Message':'PRIVATE-BODY-AND-CREDENTIAL'}},'GetObject')
+        raise RuntimeError('PRIVATE-BODY-AND-CREDENTIAL')
+    monkeypatch.setattr(objects,'get',fail)
+    response=owner.get('/api/messages/'+saved['id'],headers=headers(owner))
+    assert response.status_code==400
+    assert 'PRIVATE-BODY-AND-CREDENTIAL' not in response.text+caplog.text
+    assert 'request_failed type='+('ClientError' if provider_error else 'RuntimeError') in caplog.text
+    if provider_error:
+        assert 'nube' in response.json()['detail'] and 'disco' not in response.json()['detail']
+
+
 def test_unconfigured_deployment_exposes_no_login_or_local_fallback(monkeypatch,caplog):
     import correo.cloud as mod
     monkeypatch.setattr(mod,'create_cloud_app',lambda:(_ for _ in ()).throw(ValueError('PRIVATE-CONFIG-DETAIL')))
