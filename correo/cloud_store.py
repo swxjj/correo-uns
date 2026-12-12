@@ -32,13 +32,17 @@ class CloudDatabase:
         import psycopg
         # Verify the certificate chain and hostname, not merely encryption.
         return psycopg.connect(self._url,sslmode='verify-full',sslrootcert=certifi.where(),
-                               connect_timeout=10,options='-c statement_timeout=15000')
+                               connect_timeout=10)
 
     @contextmanager
     def transaction(self):
         conn=self.connect()
         try:
-            with conn.transaction():yield conn
+            with conn.transaction():
+                # Neon/PgBouncer rejects startup options; set the timeout within
+                # each transaction so it also survives transaction pooling.
+                conn.execute('SET LOCAL statement_timeout = 15000')
+                yield conn
         finally:conn.close()
 
     def initialize(self):

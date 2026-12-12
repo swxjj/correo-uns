@@ -20,10 +20,30 @@ class SQLConnection:
     def transaction(self):
         with self.conn:yield self
     def execute(self,sql,args=()):
-        if sql.startswith('SET TRANSACTION'):return None
+        if sql.startswith(('SET TRANSACTION','SET LOCAL statement_timeout')):return None
         sql=sql.replace('%s','?').replace(' FOR UPDATE','').replace(' FOR SHARE','')
         return self.conn.execute(sql,args)
     def close(self):self.conn.close()
+
+
+def test_connection_uses_transaction_timeout_without_pooler_startup_options(monkeypatch):
+    import psycopg
+    calls=[]
+    class Connection:
+        @contextmanager
+        def transaction(self):
+            calls.append('begin');yield self
+        def execute(self,sql):calls.append(sql)
+        def close(self):calls.append('close')
+    def connect(url,**kwargs):
+        assert 'options' not in kwargs
+        assert kwargs['sslmode']=='verify-full'
+        assert kwargs['sslrootcert']
+        return Connection()
+    monkeypatch.setattr(psycopg,'connect',connect)
+    with CloudDatabase('postgresql://synthetic').transaction() as conn:
+        conn.execute('SELECT 1')
+    assert calls==['begin','SET LOCAL statement_timeout = 15000','SELECT 1','close']
 
 
 class Objects:
