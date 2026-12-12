@@ -137,7 +137,7 @@ class Store:
             where += ' AND (instr(casefold(subject),casefold(?))>0 OR instr(casefold(sender),casefold(?))>0 OR instr(casefold(body),casefold(?))>0)'
             args += [query]*3
         with self.lock, self.db() as db:
-            return [dict(r) for r in db.execute('SELECT id,subject,sender,recipients,date,unread,starred,archived,state,created FROM messages WHERE '+where+' ORDER BY created DESC', args)]
+            return [dict(r) for r in db.execute('SELECT id,subject,sender,recipients,date,unread,starred,archived,state,created,substr(body,1,180) AS preview FROM messages WHERE '+where+' ORDER BY created DESC', args)]
 
     def backup(self):
         with self.lock:

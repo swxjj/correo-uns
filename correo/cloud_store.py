@@ -204,7 +204,7 @@ class CloudStore:
             else:match=info['folder']==folder
             if not match:continue
             if query and not any(query in str(meta.get(key,'')).casefold() for key in ('subject','sender','body')):continue
-            result.append({key:(meta if key in meta else info).get(key) for key in ('id','subject','sender','recipients','date','unread','starred','archived','state','created')})
+            result.append({**{key:(meta if key in meta else info).get(key) for key in ('id','subject','sender','recipients','date','unread','starred','archived','state','created')},'preview':str(meta.get('body',''))[:180]})
         return result
 
     def backup(self):
