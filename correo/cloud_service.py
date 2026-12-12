@@ -148,8 +148,13 @@ class CloudService(Service):
         # Refuse a declared oversized message before RETR. A conforming UNS
         # server reports octets through LIST; no DELE is ever performed.
         if callable(getattr(client,'list',None)):
-            response=client.list(number)[1]
-            size=int(response.split()[-1])
+            # poplib returns one bytes line for LIST <number>, unlike LIST
+            # without an argument (which returns a multiline tuple).
+            response=client.list(number)
+            fields=response.split() if isinstance(response,bytes) else []
+            if len(fields)<3 or fields[0]!=b'+OK' or fields[1]!=str(number).encode('ascii') or not fields[2].isdigit():
+                raise UserError('No se pudo comprobar el tamaño del mensaje en el servidor. No se descargó ni borró.')
+            size=int(fields[2])
             if size>self.max_message_bytes:
                 raise UserError('Un mensaje supera el límite de 25 MB de esta beta. No se borró del servidor; consultalo con otro cliente.')
         lines=client.retr(number)[1]

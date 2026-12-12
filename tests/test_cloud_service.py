@@ -107,10 +107,20 @@ def test_missing_uidl_stops_before_retr(cloud,sample):
 
 def test_declared_large_message_is_not_downloaded(cloud,sample):
     service,_=cloud;client=FakePOP([('a',sample)])
-    client.list=lambda number:(b'+OK',b'1 999999999')
+    client.list=lambda number:b'+OK 1 999999999'
     service.pop=lambda cfg:client
     service.start_sync()
     assert client.downloads==0 and '25 MB' in service.status['error']
+    assert not service.store.listing('inbox')
+
+
+@pytest.mark.parametrize('reply',(b'+OK 1 invalid',b'+OK 2 100',b'-ERR unavailable',(b'+OK',b'1 100')))
+def test_invalid_list_reply_stops_before_retr(cloud,sample,reply):
+    service,_=cloud;client=FakePOP([('a',sample)])
+    client.list=lambda number:reply
+    service.pop=lambda cfg:client
+    service.start_sync()
+    assert client.downloads==0 and 'tamaño' in service.status['error']
     assert not service.store.listing('inbox')
 
 

@@ -50,6 +50,10 @@ class FakePOP:
         import poplib
         if not self.supports_uidl: raise poplib.error_proto(b'-ERR unsupported')
         return b'+OK',[f'{i} {uid}'.encode() for i,(uid,raw) in enumerate(self.messages,1)],0
+    def list(self,number=None):
+        if number is not None:
+            return f'+OK {number} {len(self.messages[number-1][1])}'.encode('ascii')
+        return b'+OK',[f'{i} {len(raw)}'.encode('ascii') for i,(_,raw) in enumerate(self.messages,1)],0
     def retr(self,number):
         self.downloads+=1
         if self.fail_at==number: raise ConnectionResetError('simulated')
