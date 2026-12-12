@@ -259,10 +259,12 @@ def test_config_missing_provider_values_is_rejected_before_network():
         with pytest.raises(ValueError):CloudSettings.from_env({**env,**changed})
 
 
-def test_unconfigured_deployment_exposes_no_login_or_local_fallback(monkeypatch):
+def test_unconfigured_deployment_exposes_no_login_or_local_fallback(monkeypatch,caplog):
     import correo.cloud as mod
     monkeypatch.setattr(mod,'create_cloud_app',lambda:(_ for _ in ()).throw(ValueError('PRIVATE-CONFIG-DETAIL')))
     with TestClient(deployment_app(),base_url=ORIGIN) as client:
         response=client.get('/')
         assert response.status_code==503 and 'login-form' not in response.text and 'PRIVATE-CONFIG-DETAIL' not in response.text
         assert client.get('/api/messages').status_code==503
+    assert 'cloud_startup_failed type=ValueError' in caplog.text
+    assert 'PRIVATE-CONFIG-DETAIL' not in caplog.text

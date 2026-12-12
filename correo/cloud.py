@@ -106,7 +106,14 @@ def create_cloud_app(settings=None):
 def deployment_app():
     """A missing provider configuration exposes no login, mail or local fallback."""
     try:return create_cloud_app()
-    except Exception:
+    except Exception as exc:
+        # Trace locations and exception types help diagnose a private deployment
+        # without logging exception messages (which can contain connection URLs).
+        import logging
+        import traceback
+        frames=traceback.extract_tb(exc.__traceback__)
+        locations=' > '.join(frame.name+':'+str(frame.lineno) for frame in frames[-4:])
+        logging.getLogger('correo.cloud').error('cloud_startup_failed type=%s locations=%s',type(exc).__name__,locations)
         from fastapi import FastAPI
         from fastapi.responses import HTMLResponse,JSONResponse
         app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
