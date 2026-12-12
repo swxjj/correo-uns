@@ -2,7 +2,7 @@
 
 Esta variante conserva la interfaz y los archivos locales existentes. Ejecuta FastAPI directamente en Vercel, con PostgreSQL (por ejemplo Neon) y un bucket S3 privado (por ejemplo Cloudflare R2). No utiliza la PC ni un Quick Tunnel para servir el correo. Requiere exactamente dos cuentas institucionales autorizadas por configuración del servidor; no tiene registro público.
 
-## Estado comprobado · 11 de diciembre de 2026
+## Estado comprobado · 12 de diciembre de 2026
 
 - Se ejecutó código Python **desde Vercel** contra `mail.alu.uns.edu.ar`: POP3 110/STARTTLS y SMTP 587/STARTTLS validaron certificado y nombre y negociaron TLS 1.3. SMTP anuncia autenticación. No se usaron contraseñas ni se enviaron mensajes en esa prueba.
 - El usuario confirmó previamente envío y recepción reales por SMTP 587 desde la aplicación local. La autenticación de ambas cuentas desde el despliegue cloud sigue pendiente de introducir las contraseñas en su formulario HTTPS.
@@ -10,7 +10,8 @@ Esta variante conserva la interfaz y los archivos locales existentes. Ejecuta Fa
 - La lista privada de las dos cuentas y el origen de producción se configuraron en Vercel. No se incorporan cuentas reales al repositorio ni al manifiesto de despliegue.
 - Neon y R2 reales pasaron la comprobación de conexión TLS, escritura/lectura cifrada e integridad. Se corrigió la compatibilidad con el pooler de Neon sin desactivar la verificación TLS.
 - Se migraron 74 mensajes de los dos archivos (57 y 17). Se compararon todos los originales byte por byte y sus estados locales, se verificaron los UIDL y el aislamiento de cuentas, y se restauraron los respaldos remotos en archivos temporales locales. Los originales locales se conservan. Los respaldos previos y posteriores están en `output/pre-cloud-backups`, fuera de Git.
-- El primer arranque de producción detectó una clave de cifrado diferente de la utilizada en la migración. El ingreso permanece cerrado con 503 hasta corregir `CORREO_ENCRYPTION_KEY` en Production con el valor exacto del JSON privado usado para migrar y redesplegar. **No generar otra clave ni eliminar el JSON mientras sea la copia válida para descifrar esos datos.**
+- Se corrigió `CORREO_ENCRYPTION_KEY` en Production y se redesplegó el backend. `https://correo-uns-beta.vercel.app` responde 200 con el formulario de ingreso, cookies Secure/HttpOnly y respuestas sin caché. La API devuelve 401 sin sesión y rechaza origen externo y CSRF ausente con 403. La pantalla se comprobó con navegador real y no se encontraron errores de arranque en los logs del despliegue nuevo. El servicio ya no depende de una PC ni de un túnel.
+- Sigue pendiente que cada titular ingrese su contraseña en HTTPS para comprobar la autenticación real POP3/SMTP y la lectura desde su sesión de producción. No se debe generar ni reemplazar la clave de cifrado del archivo existente. Conservar una copia segura antes de eliminar el JSON administrativo local.
 - Pasaron 255 pruebas y se omitieron tres en la ejecución completa con PostgreSQL temporal; las regresiones posteriores de migración y diagnóstico de arranque también pasaron. No se enviaron correos reales durante estas comprobaciones.
 
 ## Arquitectura y seguridad
