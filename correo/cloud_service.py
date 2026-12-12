@@ -8,8 +8,10 @@ operation steal the lock; PostgreSQL releases it when the connection ends.
 from collections.abc import MutableMapping
 import hashlib
 import json
+import logging
 import smtplib
 import time
+import traceback
 
 from .mime import addresses, build_message, content
 from .service import Service, UserError, close_client, explain
@@ -184,6 +186,11 @@ class CloudService(Service):
             if not remaining:changes['last_update']=now()
             self.status.update(changes);failures=0
         except Exception as exc:
+            locations=' > '.join(frame.name+':'+str(frame.lineno) for frame in traceback.extract_tb(exc.__traceback__)[-4:])
+            response=getattr(exc,'response',None)
+            code=response.get('Error',{}).get('Code') if isinstance(response,dict) else None
+            safe_codes={'InvalidArgument','InvalidAccessKeyId','AccessDenied','SignatureDoesNotMatch','NoSuchBucket','RequestTimeout'}
+            logging.getLogger('correo.cloud_service').error('sync_failed type=%s provider=%s locations=%s',type(exc).__name__,code if code in safe_codes else 'unspecified',locations)
             failures+=1
             try:self.status.update(error=explain(exc),failures=failures)
             except LostOperation:pass  # A new owner may already be updating.
