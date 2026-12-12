@@ -1,28 +1,34 @@
 <!doctype html>
 <html lang="es">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="csrf-token" content="__CSRF__"><title>Correo UNS</title>
-  <link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+  <meta name="theme-color" content="#dfe5ec"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="/icons/icon-192.png"><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script><script src="/pwa.js" defer></script>
 </head>
 <body>
-  <header><h1>Correo UNS</h1><span id="current-account">Archivo personal · En esta PC</span>__LOGOUT_BUTTON__</header>
+  <a class="skip-link" href="#main">Ir al contenido</a>
+  <header><button id="menu-toggle" class="menu-toggle" aria-label="Abrir carpetas" aria-controls="mail-nav" aria-expanded="false">☰</button><h1>Correo UNS</h1><span id="current-account">Archivo personal · En esta PC</span>__LOGOUT_BUTTON__</header>
   <div class="toolbar">
-    <button id="sync">Recibir correo</button><button id="compose">Redactar</button>
+    <button id="sync">Recibir correo</button><button id="compose" class="primary">Redactar</button>
     <form id="search-form"><label for="search">Buscar</label><input type="search" id="search" placeholder="Asunto, remitente o texto"><button>Buscar</button></form>
   </div>
+  <div id="connection-status" role="status" hidden>Sin conexión. Tus cambios pendientes siguen en esta pestaña; no la cierres hasta guardarlos.</div>
   <div id="notice" role="status" hidden></div>
+  <button id="nav-backdrop" class="nav-backdrop" aria-label="Cerrar carpetas" hidden></button>
   <div class="workspace">
-    <nav aria-label="Carpetas y opciones">
+    <nav id="mail-nav" aria-label="Carpetas y opciones">
       <h2>Buzones</h2>
       <button data-folder="inbox" class="selected">Bandeja de entrada</button>
       <button data-folder="drafts">Borradores</button>
       <button data-folder="sent">Enviados</button>
       <button data-folder="outbox">Envíos pendientes</button>
-      <button data-folder="archive">Archivo local</button>
-      <h2>Aplicación</h2><button id="settings">Configuración</button><button id="backups">Respaldo y restauración</button><button id="help">Ayuda</button>__QUIT_BUTTON__
+      <button data-folder="archive">Archivados</button>
+      <h2>Aplicación</h2><button id="settings">Configuración</button><button id="backups">Respaldo y restauración</button><button id="help">Ayuda</button><button data-install>Instalar aplicación</button>__QUIT_BUTTON__
     </nav>
-    <main id="main" tabindex="-1"><p>Cargando el archivo local…</p></main>
+    <main id="main" tabindex="-1" aria-busy="true"><div class="empty"><h2>Abriendo tu correo…</h2><p>Preparando el archivo y la sesión.</p></div></main>
   </div>
   <footer><span id="progress" aria-live="polite">Sin actualizaciones en esta sesión.</span><span id="last-update"></span></footer>
+  <div id="pwa-update" class="pwa-update" role="status" hidden><span>Hay una versión nueva disponible.</span><button id="pwa-reload">Actualizar</button><button id="pwa-later" aria-label="Posponer actualización">Más tarde</button></div>
 </body></html>

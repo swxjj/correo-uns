@@ -11,3 +11,5 @@ form.addEventListener('submit',async event=>{
     form.elements.password.value='';window.location.replace('/');
   }catch(error){status.textContent=error.message;form.elements.password.value='';form.elements.password.focus();}finally{button.disabled=false;}
 });
+
+document.querySelector('#show-password')?.addEventListener('click',event=>{const field=form.elements.password;const show=field.type==='password';field.type=show?'text':'password';event.currentTarget.textContent=show?'Ocultar':'Mostrar';event.currentTarget.setAttribute('aria-label',show?'Ocultar contraseña':'Mostrar contraseña');event.currentTarget.setAttribute('aria-pressed',String(show));});
