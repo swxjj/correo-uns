@@ -2,13 +2,16 @@
 
 Esta variante conserva la interfaz y los archivos locales existentes. Ejecuta FastAPI directamente en Vercel, con PostgreSQL (por ejemplo Neon) y un bucket S3 privado (por ejemplo Cloudflare R2). No utiliza la PC ni un Quick Tunnel para servir el correo. Requiere exactamente dos cuentas institucionales autorizadas por configuración del servidor; no tiene registro público.
 
-## Estado comprobado · 4 de diciembre de 2026
+## Estado comprobado · 11 de diciembre de 2026
 
 - Se ejecutó código Python **desde Vercel** contra `mail.alu.uns.edu.ar`: POP3 110/STARTTLS y SMTP 587/STARTTLS validaron certificado y nombre y negociaron TLS 1.3. SMTP anuncia autenticación. No se usaron contraseñas ni se enviaron mensajes en esa prueba.
 - El usuario confirmó previamente envío y recepción reales por SMTP 587 desde la aplicación local. La autenticación de ambas cuentas desde el despliegue cloud sigue pendiente de introducir las contraseñas en su formulario HTTPS.
-- Se construyó un despliegue de prueba del backend Python. Sin configuración privada devuelve 503 y no ofrece login, archivo local alternativo ni acceso a mensajes.
+- Se construyó y desplegó el backend Python de producción. Ante una configuración privada ausente o incompatible devuelve 503 y no ofrece login, archivo local alternativo ni acceso a mensajes.
 - La lista privada de las dos cuentas y el origen de producción se configuraron en Vercel. No se incorporan cuentas reales al repositorio ni al manifiesto de despliegue.
-- Aún falta crear/conectar PostgreSQL y el bucket privado, configurar sus secretos y ejecutar la migración. No se ha subido ningún mensaje real ni reemplazado el despliegue público por esta variante.
+- Neon y R2 reales pasaron la comprobación de conexión TLS, escritura/lectura cifrada e integridad. Se corrigió la compatibilidad con el pooler de Neon sin desactivar la verificación TLS.
+- Se migraron 74 mensajes de los dos archivos (57 y 17). Se compararon todos los originales byte por byte y sus estados locales, se verificaron los UIDL y el aislamiento de cuentas, y se restauraron los respaldos remotos en archivos temporales locales. Los originales locales se conservan. Los respaldos previos y posteriores están en `output/pre-cloud-backups`, fuera de Git.
+- El primer arranque de producción detectó una clave de cifrado diferente de la utilizada en la migración. El ingreso permanece cerrado con 503 hasta corregir `CORREO_ENCRYPTION_KEY` en Production con el valor exacto del JSON privado usado para migrar y redesplegar. **No generar otra clave ni eliminar el JSON mientras sea la copia válida para descifrar esos datos.**
+- Pasaron 255 pruebas y se omitieron tres en la ejecución completa con PostgreSQL temporal; las regresiones posteriores de migración y diagnóstico de arranque también pasaron. No se enviaron correos reales durante estas comprobaciones.
 
 ## Arquitectura y seguridad
 
