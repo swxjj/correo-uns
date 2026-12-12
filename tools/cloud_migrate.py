@@ -44,6 +44,10 @@ def import_archive(root,accounts,backup_dir):
                     z.writestr('messages/'+info['id']+'.eml',raw)
             copied=skipped=0
             for info,raw in entries:
+                # Long archives must keep the transaction lock alive while S3
+                # requests and other database connections do the actual work.
+                if hasattr(item.service.operation,'assert_held'):
+                    item.service.operation.assert_held()
                 try:
                     existing=item.store.raw(info['id'])
                 except FileNotFoundError:existing=None

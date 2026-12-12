@@ -47,6 +47,19 @@ def test_import_refuses_live_archive_and_other_account(tmp_path,cloud):
     assert not target.listing('inbox')
 
 
+def test_import_stops_before_writing_when_remote_lock_is_lost(tmp_path,cloud):
+    address='perez.123456@alu.uns.edu.ar';local=Store(tmp_path/'local')
+    local.save_config({**local.config(),'address':address})
+    local.save(message('Local'))
+    target,accounts=migration_target(cloud,address)
+    item=accounts.existing(address);released=[]
+    def lost():raise RuntimeError('synthetic lost transaction lock')
+    item.service.operation=SimpleNamespace(acquire=lambda **kwargs:True,assert_held=lost,release=lambda:released.append(True))
+    accounts.existing=lambda address:item
+    with pytest.raises(RuntimeError):import_archive(local.root,accounts,tmp_path/'backups')
+    assert released==[True] and not target.listing('inbox')
+
+
 def test_migration_does_not_overwrite_remote_original(tmp_path,cloud):
     address='perez.123456@alu.uns.edu.ar';local=Store(tmp_path/'local');local.save_config({**local.config(),'address':address})
     original=local.save(message('Local'),id='a'*32)
