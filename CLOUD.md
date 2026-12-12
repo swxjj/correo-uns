@@ -60,6 +60,14 @@ Instalar las dependencias cloud en el entorno local:
 
 La herramienta solicita los secretos ocultando la entrada y solo los mantiene en memoria del proceso; no los guarda en archivos. Obtiene las dos cuentas desde la configuración y lista de invitados locales. Verifica PostgreSQL y una escritura/lectura cifrada ficticia en el bucket, y elimina el objeto de prueba. No autentica correo ni envía mensajes.
 
+Si la entrada interactiva presenta problemas, se puede usar un JSON privado fuera del repositorio, por ejemplo `%LOCALAPPDATA%\CorreoUNS-cloud\proveedores.json`, con los campos `DATABASE_URL`, `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` y `CORREO_ENCRYPTION_KEY` como cadenas de texto. La clave de cifrado debe ser exactamente la misma que en Production. No confundir las credenciales S3 con el API Token de Cloudflare.
+
+```powershell
+.\.venv\Scripts\python.exe -m tools.cloud_admin --secrets-json "$env:LOCALAPPDATA\CorreoUNS-cloud\proveedores.json" --no-prompt check
+```
+
+Este JSON contiene secretos sin cifrar: no adjuntarlo al chat ni subirlo a Git; eliminarlo al terminar, después de conservar la clave de cifrado en un gestor seguro. El argumento también se admite antes de `migrate` y `gc`. La herramienta no muestra los valores. Para compatibilidad con el pooler de Neon, el límite de consultas se configura dentro de cada transacción, sin parámetros de inicio no admitidos y manteniendo TLS con verificación completa.
+
 Para inventariar un archivo sin cambios ni acceso a proveedores:
 
 ```powershell

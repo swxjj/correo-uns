@@ -1,15 +1,30 @@
-"""Interactive administration: provider secrets stay in process memory, not shell history."""
+"""Interactive or private-JSON administration; provider secrets are never echoed."""
 import argparse
 import getpass
 import json
 import os
 import secrets
 import sys
+from pathlib import Path
 from correo.cloud import CloudSettings,create_cloud_app
 from correo.accounts import read_allowlist,normalize_address
 from correo.paths import data_root
 
 SECRET_KEYS=('DATABASE_URL','S3_ACCESS_KEY_ID','S3_SECRET_ACCESS_KEY','CORREO_ENCRYPTION_KEY')
+
+
+def load_private_json(path):
+    """Load only known configuration keys; never echo values or parser errors."""
+    try:
+        values=json.loads(Path(path).read_text(encoding='utf-8-sig'))
+        allowed={'CORREO_ORIGIN','CORREO_ALLOWED_ACCOUNTS','S3_ENDPOINT_URL','S3_BUCKET',*SECRET_KEYS}
+        if not isinstance(values,dict) or set(values)-allowed:
+            raise ValueError()
+        if any(not isinstance(value,str) or not value.strip() for value in values.values()):
+            raise ValueError()
+    except Exception:
+        raise ValueError('JSON privado inválido: revisá nombres y valores de texto no vacíos.') from None
+    os.environ.update({key:value.strip() for key,value in values.items()})
 
 
 def configure(prompt=True):
@@ -41,7 +56,8 @@ def check(settings):
 
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--no-prompt',action='store_true');parser.add_argument('command',choices=('check','migrate','gc'));parser.add_argument('args',nargs=argparse.REMAINDER);args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--secrets-json',type=Path);parser.add_argument('--no-prompt',action='store_true');parser.add_argument('command',choices=('check','migrate','gc'));parser.add_argument('args',nargs=argparse.REMAINDER);args=parser.parse_args()
+    if args.secrets_json:load_private_json(args.secrets_json)
     settings=configure(not args.no_prompt)
     if args.command=='check':print(json.dumps(check(settings),ensure_ascii=False));return
     import runpy
