@@ -6,6 +6,20 @@ Se agregó un backend para Vercel con PostgreSQL y originales cifrados en almace
 
 Aplicación personal para **Windows y macOS**, Python 3.11 o superior, FastAPI y SQLite. Se ejecuta en esta PC y abre una interfaz HTML sencilla en español, con barras grises y navegación de correo clásica. El modo local no requiere hosting ni servicios pagos. No tiene integración con Gmail ni funciones de IA.
 
+## Interfaz y aplicación instalable
+
+La interfaz conserva el estilo clásico, con lista y lectura en dos paneles en escritorio y navegación por carpetas en un menú lateral en el celular. Incluye vistas previas, fechas breves, filtros de no leídos/destacados, tamaño y modo de lectura recordados, avisos descartables, estados de guardado y recordatorio de adjuntos antes del envío. Las flechas recorren los mensajes de la lista; `/` lleva al buscador.
+
+Para instalar la versión web, abrí **https://correouns.vercel.app**:
+
+- **Android, Chrome:** elegí **Instalar aplicación** en el menú de la app o del navegador.
+- **iPhone, Safari:** Compartir → Agregar a pantalla de inicio → Agregar.
+- **Windows/macOS, Chrome o Edge:** usá la opción de instalación del navegador.
+
+La PWA abre en una ventana propia, pero requiere Internet para leer, recibir y enviar. La sesión conserva su vencimiento normal y la recepción automática funciona mientras la app está visible y la sesión sigue vigente; no hay recepción en segundo plano con la app cerrada ni notificaciones push. Su caché contiene únicamente recursos públicos y una pantalla sin conexión: **no incluye correos, adjuntos, respuestas de la API, contraseñas ni páginas con tokens de sesión/CSRF**. Solo se recuerdan preferencias de lectura en el dispositivo. Las actualizaciones se aplican cuando elegís **Actualizar**, después de guardar el borrador.
+
+La interfaz se comprobó con datos ficticios en navegador a 320, 390, 768, 1024 y 1440 píxeles, incluyendo borradores ante errores, adjuntos, envío simulado, funcionamiento sin conexión, cierre de sesión y aislamiento entre dos cuentas. La instalación nativa en teléfonos físicos queda como prueba manual; los navegadores automatizados usan un contexto incógnito que impide completar la instalación del sistema.
+
 ## Beta web con túnel (modo anterior)
 
 La beta permite ingresar desde Internet mediante Vercel y un túnel HTTPS hacia la PC del propietario. Usa apellido, LU y contraseña institucional, verifica POP3 y SMTP sin enviar mensajes, y mantiene los archivos en Windows. Admite la cuenta propietaria y una lista local de invitados, con buzones, credenciales y sesiones aislados. El modo local y el port de macOS se conservan. Las invitaciones se administran con `python -m tools.users`; no hay registro público.
