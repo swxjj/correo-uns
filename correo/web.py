@@ -2,11 +2,13 @@ import asyncio
 from contextvars import ContextVar
 from contextlib import asynccontextmanager
 import json
+import logging
 import os
 from pathlib import Path
 import re
 import secrets as random_secrets
 import time
+import traceback
 from urllib.parse import quote
 from email.utils import getaddresses
 from fastapi import FastAPI, Request, UploadFile, File, HTTPException
@@ -24,6 +26,14 @@ from .accounts import Accounts, AccountProxy, EmptyVault
 
 MAX_REQUEST = 64*1024*1024
 ASSETS = Path(__file__).parent/'static'
+
+
+def log_request_failure(exc):
+    # Never log exception messages, URLs, arguments or mail data.
+    locations=' > '.join(frame.name+':'+str(frame.lineno) for frame in traceback.extract_tb(exc.__traceback__)[-4:])
+    code=getattr(exc,'response',{}).get('Error',{}).get('Code') if isinstance(getattr(exc,'response',None),dict) else None
+    safe_codes={'InvalidArgument','InvalidAccessKeyId','AccessDenied','SignatureDoesNotMatch','NoSuchKey','NoSuchBucket','RequestTimeout'}
+    logging.getLogger('correo.web').error('request_failed type=%s provider=%s locations=%s',type(exc).__name__,code if code in safe_codes else 'unspecified',locations)
 
 
 class Config(BaseModel):
@@ -208,6 +218,9 @@ def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None
             request._body = b''.join(chunks)
         handle=context.set(account_context)
         try:response = await call_next(request)
+        except Exception as exc:
+            log_request_failure(exc)
+            response=JSONResponse({'detail':explain(exc)},status_code=400)
         finally:context.reset(handle)
         return secured(response)
 
