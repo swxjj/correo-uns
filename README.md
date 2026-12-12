@@ -1,16 +1,16 @@
 # Correo UNS · versión 0.5 beta
 
-## Variante cloud privada en preparación
+## Variante cloud privada
 
-Se agregó un backend para Vercel con PostgreSQL y originales cifrados en almacenamiento S3/R2 privado, conservando el modo local. Ver **[CLOUD.md](CLOUD.md)** para recursos, configuración privada, migración con respaldo y limitaciones. POP3 110 y SMTP 587 se comprobaron desde Vercel con TLS y sin credenciales. La activación y la importación real siguen pendientes de conectar los proveedores; no se trasladó correo personal automáticamente.
+Se agregó un backend para Vercel con PostgreSQL y originales cifrados en almacenamiento S3/R2 privado, conservando el modo local. Ver **[CLOUD.md](CLOUD.md)** para recursos, configuración privada, migración con respaldo y limitaciones. POP3 110 y SMTP 587 se comprobaron desde Vercel con TLS y sin credenciales. La beta está activa en https://correouns.vercel.app con Neon y R2; los archivos de las dos cuentas autorizadas se migraron con respaldo y verificación. No requiere mantener una PC encendida.
 
 Aplicación personal para **Windows y macOS**, Python 3.11 o superior, FastAPI y SQLite. Se ejecuta en esta PC y abre una interfaz HTML sencilla en español, con barras grises y navegación de correo clásica. El modo local no requiere hosting ni servicios pagos. No tiene integración con Gmail ni funciones de IA.
 
-## Beta web de Windows
+## Beta web con túnel (modo anterior)
 
 La beta permite ingresar desde Internet mediante Vercel y un túnel HTTPS hacia la PC del propietario. Usa apellido, LU y contraseña institucional, verifica POP3 y SMTP sin enviar mensajes, y mantiene los archivos en Windows. Admite la cuenta propietaria y una lista local de invitados, con buzones, credenciales y sesiones aislados. El modo local y el port de macOS se conservan. Las invitaciones se administran con `python -m tools.users`; no hay registro público.
 
-Consultá **[WEB-BETA.md](WEB-BETA.md)** para acceder, iniciar, detener y actualizar el túnel. La URL actual es **https://correo-uns-beta.vercel.app**. Vercel y Cloudflare intervienen en el transporte; no alojan el archivo SQLite ni los originales. El túnel temporal debe actualizarse en Vercel cada vez que se reinicia.
+Consultá **[WEB-BETA.md](WEB-BETA.md)** para acceder, iniciar, detener y actualizar el túnel. La versión cloud actual se usa en **https://correouns.vercel.app**; esta guía describe el despliegue anterior con túnel. Vercel y Cloudflare intervienen en el transporte; no alojan el archivo SQLite ni los originales. El túnel temporal debe actualizarse en Vercel cada vez que se reinicia.
 
 ## Iniciar en macOS
 

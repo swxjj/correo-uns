@@ -28,7 +28,7 @@ def load_private_json(path):
 
 
 def configure(prompt=True):
-    os.environ.setdefault('CORREO_ORIGIN','https://correo-uns-beta.vercel.app')
+    os.environ.setdefault('CORREO_ORIGIN','https://correouns.vercel.app')
     if not os.environ.get('CORREO_ALLOWED_ACCOUNTS'):
         path=data_root()/'config.json'
         if path.exists():

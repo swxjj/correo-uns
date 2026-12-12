@@ -10,7 +10,7 @@ Esta variante conserva la interfaz y los archivos locales existentes. Ejecuta Fa
 - La lista privada de las dos cuentas y el origen de producción se configuraron en Vercel. No se incorporan cuentas reales al repositorio ni al manifiesto de despliegue.
 - Neon y R2 reales pasaron la comprobación de conexión TLS, escritura/lectura cifrada e integridad. Se corrigió la compatibilidad con el pooler de Neon sin desactivar la verificación TLS.
 - Se migraron 74 mensajes de los dos archivos (57 y 17). Se compararon todos los originales byte por byte y sus estados locales, se verificaron los UIDL y el aislamiento de cuentas, y se restauraron los respaldos remotos en archivos temporales locales. Los originales locales se conservan. Los respaldos previos y posteriores están en `output/pre-cloud-backups`, fuera de Git.
-- Se corrigió `CORREO_ENCRYPTION_KEY` en Production y se redesplegó el backend. `https://correo-uns-beta.vercel.app` responde 200 con el formulario de ingreso, cookies Secure/HttpOnly y respuestas sin caché. La API devuelve 401 sin sesión y rechaza origen externo y CSRF ausente con 403. La pantalla se comprobó con navegador real y no se encontraron errores de arranque en los logs del despliegue nuevo. El servicio ya no depende de una PC ni de un túnel.
+- Se corrigió `CORREO_ENCRYPTION_KEY` en Production y se redesplegó el backend. `https://correouns.vercel.app` responde 200 con el formulario de ingreso, cookies Secure/HttpOnly y respuestas sin caché. La API devuelve 401 sin sesión y rechaza origen externo y CSRF ausente con 403. La pantalla se comprobó con navegador real y no se encontraron errores de arranque en los logs del despliegue nuevo. El servicio ya no depende de una PC ni de un túnel.
 - Sigue pendiente que cada titular ingrese su contraseña en HTTPS para comprobar la autenticación real POP3/SMTP y la lectura desde su sesión de producción. No se debe generar ni reemplazar la clave de cifrado del archivo existente. Conservar una copia segura antes de eliminar el JSON administrativo local.
 - Pasaron 255 pruebas y se omitieron tres en la ejecución completa con PostgreSQL temporal; las regresiones posteriores de migración y diagnóstico de arranque también pasaron. No se enviaron correos reales durante estas comprobaciones.
 
@@ -34,7 +34,7 @@ La coordinación de sesiones, límites de intentos y operaciones utiliza Postgre
 
 | Variable | Contenido |
 |---|---|
-| `CORREO_ORIGIN` | `https://correo-uns-beta.vercel.app` (ya configurada) |
+| `CORREO_ORIGIN` | `https://correouns.vercel.app` (ya configurada) |
 | `CORREO_ALLOWED_ACCOUNTS` | Las dos direcciones completas, separadas por coma (ya configurada privadamente) |
 | `DATABASE_URL` | Cadena de conexión de Neon |
 | `S3_ENDPOINT_URL` | Origen HTTPS del endpoint S3 de R2 |

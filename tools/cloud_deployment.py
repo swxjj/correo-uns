@@ -18,6 +18,11 @@ def deployment_files(root=ROOT):
         if not path.is_file() or '__pycache__' in path.parts:continue
         if path.suffix not in ('.py','.html','.js','.css'):continue
         files.append({'file':path.relative_to(root).as_posix(),'data':path.read_text('utf-8'),'encoding':'utf-8'})
+    config_file=next(item for item in files if item['file']=='vercel.json')
+    config=json.loads(config_file['data'])
+    config['redirects']=[{'source':'/(.*)','has':[{'type':'host','value':'correo-uns-beta.vercel.app'}],
+                          'destination':'https://correouns.vercel.app/$1','permanent':True}]
+    config_file['data']=json.dumps(config)
     return files
 
 
