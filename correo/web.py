@@ -2,6 +2,7 @@ import asyncio
 from contextvars import ContextVar
 from contextlib import asynccontextmanager
 import json
+import hashlib
 import logging
 import os
 from pathlib import Path
@@ -179,7 +180,7 @@ def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None
     app.state.cloud=bool(cloud)
 
     def secured(response):
-        response.headers.update({'Cache-Control':'no-store, private' if web else 'no-store','CDN-Cache-Control':'no-store','Vercel-CDN-Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"})
+        response.headers.update({'Cache-Control':'no-store, private' if web else 'no-store','CDN-Cache-Control':'no-store','Vercel-CDN-Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"})
         if web and web.secure:response.headers['Strict-Transport-Security']='max-age=31536000'
         return response
 
@@ -317,6 +318,28 @@ def create_app(root=None, start_worker=True, vault=None, web: WebSettings | None
     @app.get('/favicon.ico')
     def favicon():
         return Response(status_code=204)
+
+    @app.get('/manifest.webmanifest')
+    @app.get('/pwa.js')
+    @app.get('/offline.html')
+    @app.get('/icons/icon-192.png')
+    @app.get('/icons/icon-512.png')
+    @app.get('/icons/apple-touch-icon.png')
+    def pwa_asset(request:Request):
+        assets={'/manifest.webmanifest':('manifest.webmanifest','application/manifest+json'),
+                '/pwa.js':('pwa.js','text/javascript'),'/offline.html':('offline.html','text/html'),
+                **{'/icons/'+name:('icons/'+name,'image/png') for name in ('icon-192.png','icon-512.png','apple-touch-icon.png')}}
+        name,mime=assets[request.url.path]
+        return Response((ASSETS/name).read_bytes(),media_type=mime)
+
+    @app.get('/sw.js')
+    def service_worker():
+        # Public asset content controls cache versioning, never mail or secrets.
+        digest=hashlib.sha256()
+        for path in sorted(ASSETS.rglob('*')):
+            if path.is_file():digest.update(path.relative_to(ASSETS).as_posix().encode()+path.read_bytes())
+        script=(ASSETS/'sw.js').read_text('utf-8').replace('__ASSET_VERSION__',digest.hexdigest()[:16])
+        return Response(script,media_type='text/javascript',headers={'Service-Worker-Allowed':'/'})
 
     @app.get('/api/config')
     def config():
